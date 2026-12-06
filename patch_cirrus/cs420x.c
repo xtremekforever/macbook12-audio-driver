@@ -33,6 +33,7 @@ struct cs_spec {
 	unsigned int spdif_present:1;
 	unsigned int sense_b:1;
 	hda_nid_t vendor_nid;
+	bool speaker_stream_needs_restore;
 
 	/* for MBP SPDIF control */
 	int (*spdif_sw_put)(struct snd_kcontrol *kcontrol,
@@ -731,6 +732,10 @@ static int cs4208_probe(struct hda_codec *codec)
 	/* exclude NID 0x10 (HP) from output volumes due to different steps */
 	spec->gen.out_vol_mask = 1ULL << 0x10;
 
+	/* Resume the codec after system sleep even if its streams were idle. */
+	if (dmi_match(DMI_PRODUCT_NAME, "MacBook10,1"))
+		codec->forced_resume = 1;
+
 	//mb9-specific
 	err = setup_a1534(codec);
 	err = play_a1534(codec);
@@ -792,6 +797,7 @@ static const struct hda_codec_ops cs4208_codec_ops = {
 	.build_controls = cs_4208_build_controls_explicit,
 	.build_pcms = cs_4208_build_pcms_explicit,
 	.init = cs_4208_init_explicit,
+	.resume = cs_4208_resume_explicit,
 };
 
 /*

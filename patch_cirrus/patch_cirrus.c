@@ -10,6 +10,7 @@
 #include <linux/module.h>
 #include <linux/ctype.h>
 #include <linux/dmi.h>
+#include <linux/regmap.h>
 #include <sound/core.h>
 #include <sound/tlv.h>
 #include <sound/hda_codec.h>
@@ -35,6 +36,7 @@ struct cs_spec {
 	unsigned int spdif_present:1;
 	unsigned int sense_b:1;
 	hda_nid_t vendor_nid;
+	bool speaker_stream_needs_restore;
 
 	/* for MBP SPDIF control */
 	int (*spdif_sw_put)(struct snd_kcontrol *kcontrol,
@@ -537,6 +539,7 @@ static const struct hda_codec_ops cs_4208_patch_ops_explicit = {
 	.build_controls = cs_4208_build_controls_explicit,
 	.build_pcms = cs_4208_build_pcms_explicit,
 	.init = cs_4208_init_explicit,
+	.resume = cs_4208_resume_explicit,
 	.free = cs_4208_free_explicit,
 };
 

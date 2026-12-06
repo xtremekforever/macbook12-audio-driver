@@ -1,3 +1,62 @@
+static void cs4208_restore_macbook10_1(struct hda_codec *codec)
+{
+	struct cs_spec *spec = codec->spec;
+	static const struct {
+		unsigned int index;
+		unsigned int reset_value;
+		unsigned int working_value;
+	} coefficients[] = {
+		{ 0x00, 0x0000, 0x00c4 },
+		{ 0x03, 0xfbaa, 0x0baa },
+		{ 0x04, 0x9f9f, 0x0c04 },
+		{ 0x05, 0x9f9f, 0x1000 },
+		{ 0x36, 0x0014, 0x0034 },
+	};
+	int i;
+
+	if (!dmi_match(DMI_PRODUCT_NAME, "MacBook10,1"))
+		return;
+
+	/*
+	 * A deep sleep can wipe the firmware's speaker-link settings. Only
+	 * replay them when the codec matches the observed reset state.
+	 */
+	for (i = 0; i < ARRAY_SIZE(coefficients); i++)
+		if (cs_4208_vendor_coef_get(codec, coefficients[i].index) !=
+		    coefficients[i].reset_value)
+			return;
+
+	snd_hda_codec_write(codec, 0x24, 0, AC_VERB_SET_PROC_STATE, 1);
+	for (i = 0; i < ARRAY_SIZE(coefficients); i++)
+		cs_4208_vendor_coef_set(codec, coefficients[i].index,
+					coefficients[i].working_value);
+
+	for (i = 0; i < ARRAY_SIZE(coefficients); i++)
+		if (cs_4208_vendor_coef_get(codec, coefficients[i].index) !=
+		    coefficients[i].working_value) {
+			codec_warn(codec, "Could not restore MacBook10,1 coefficient %#x on resume\n",
+				   coefficients[i].index);
+			return;
+		}
+
+	spec->speaker_stream_needs_restore = true;
+	codec_info(codec, "Restored MacBook10,1 speaker coefficients on codec resume\n");
+}
+
+static void cs4208_restore_speaker_stream(struct hda_codec *codec,
+					unsigned int stream_tag)
+{
+	/* The converter latches the coefficients on its way back to D0. */
+	snd_hda_codec_write(codec, 0x0a, 0, AC_VERB_SET_POWER_STATE, AC_PWRST_D3);
+	snd_hda_codec_write(codec, 0x0a, 0, AC_VERB_SET_POWER_STATE, AC_PWRST_D0);
+	snd_hda_codec_write(codec, 0x0a, 0, AC_VERB_SET_STREAM_FORMAT, 0x4013);
+	snd_hda_codec_write(codec, 0x0a, 0, AC_VERB_SET_CHANNEL_STREAMID,
+			    stream_tag << 4);
+	snd_hda_codec_write(codec, 0x0a, 0, AC_VERB_SET_DIGI_CONVERT_1, 0x11);
+	snd_hda_codec_write(codec, 0x0a, 0, AC_VERB_SET_CVT_CHAN_COUNT, 3);
+	snd_hda_codec_write(codec, 0x24, 0, AC_VERB_SET_PROC_STATE, 1);
+}
+
 static int cs_4208_playback_pcm_prepare(struct hda_pcm_stream *hinfo,
 					struct hda_codec *codec,
 					unsigned int stream_tag,
@@ -10,6 +69,11 @@ static int cs_4208_playback_pcm_prepare(struct hda_pcm_stream *hinfo,
 
 	if (spec->gen.pcm_playback_hook)
 		spec->gen.pcm_playback_hook(hinfo, codec, substream, HDA_GEN_PCM_ACT_PREPARE);
+
+	if (spec->speaker_stream_needs_restore) {
+		cs4208_restore_speaker_stream(codec, stream_tag);
+		spec->speaker_stream_needs_restore = false;
+	}
 
 	codec_dbg(codec, "cs_4208_playback_pcm_prepare end");
 
@@ -370,5 +434,24 @@ static int cs_4208_init_explicit(struct hda_codec *codec)
 	codec_dbg(codec, "cs_4208_init_explicit start");
 	codec_dbg(codec, "cs_4208_init_explicit end");
 
+	return 0;
+}
+
+static int cs_4208_resume_explicit(struct hda_codec *codec)
+{
+	int err;
+
+	/* With a resume callback the HDA core leaves init and cache sync to us. */
+	err = cs_4208_init_explicit(codec);
+#ifdef snd_hda_regmap_sync
+	snd_hda_regmap_sync(codec);
+#else
+	if (codec->core.regmap)
+		regcache_sync(codec->core.regmap);
+#endif
+	if (err < 0)
+		return err;
+
+	cs4208_restore_macbook10_1(codec);
 	return 0;
 }
