@@ -9,6 +9,7 @@
 #include <linux/slab.h>
 #include <linux/module.h>
 #include <linux/ctype.h>
+#include <linux/dmi.h>
 #include <sound/core.h>
 #include <linux/pci.h>
 #include <sound/tlv.h>
@@ -733,7 +734,6 @@ static int cs4208_probe(struct hda_codec *codec)
 	//mb9-specific
 	err = setup_a1534(codec);
 	err = play_a1534(codec);
-	hda_codec_to_driver(codec)->ops = &cs_4208_patch_ops_explicit;
 	spec->gen.pcm_playback_hook = cs_4208_playback_pcm_hook;
 	//end
 
@@ -786,16 +786,29 @@ static const struct hda_codec_ops cs_codec_ops = {
 	.stream_pm = snd_hda_gen_stream_pm,
 };
 
+static const struct hda_codec_ops cs4208_codec_ops = {
+	.probe = cs_codec_probe,
+	.remove = snd_hda_gen_remove,
+	.build_controls = cs_4208_build_controls_explicit,
+	.build_pcms = cs_4208_build_pcms_explicit,
+	.init = cs_4208_init_explicit,
+};
+
 /*
  * driver entries
  */
 static const struct hda_device_id snd_hda_id_cs420x[] = {
 	HDA_CODEC_ID_MODEL(0x10134206, "CS4206", CS420X_VENDOR_NID),
 	HDA_CODEC_ID_MODEL(0x10134207, "CS4207", CS420X_VENDOR_NID),
+	{} /* terminator */
+};
+
+static const struct hda_device_id snd_hda_id_cs4208[] = {
 	HDA_CODEC_ID_MODEL(0x10134208, "CS4208", CS4208_VENDOR_NID),
 	{} /* terminator */
 };
 MODULE_DEVICE_TABLE(hdaudio, snd_hda_id_cs420x);
+MODULE_DEVICE_TABLE(hdaudio, snd_hda_id_cs4208);
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("Cirrus Logic CS420x HD-audio codec");
@@ -805,4 +818,31 @@ static struct hda_codec_driver cs420x_driver = {
 	.ops = &cs_codec_ops,
 };
 
-module_hda_codec_driver(cs420x_driver);
+static struct hda_codec_driver cs4208_driver = {
+	.id = snd_hda_id_cs4208,
+	.ops = &cs4208_codec_ops,
+};
+
+static int __init cs420x_init(void)
+{
+	int err;
+
+	/* Keep distinct ops so probing the CS4208 cannot change future probes. */
+	err = hda_codec_driver_register(&cs4208_driver);
+	if (err < 0)
+		return err;
+	err = __hda_codec_driver_register(&cs420x_driver,
+					  KBUILD_MODNAME "_legacy", THIS_MODULE);
+	if (err < 0)
+		hda_codec_driver_unregister(&cs4208_driver);
+	return err;
+}
+
+static void __exit cs420x_exit(void)
+{
+	hda_codec_driver_unregister(&cs420x_driver);
+	hda_codec_driver_unregister(&cs4208_driver);
+}
+
+module_init(cs420x_init);
+module_exit(cs420x_exit);
