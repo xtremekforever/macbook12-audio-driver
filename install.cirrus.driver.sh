@@ -64,25 +64,13 @@ else
     mv $hda_dir/patch_cirrus.c $hda_dir/patch_cirrus.c.orig
     cp $patch_dir/patch_cirrus.c $patch_dir/patch_cirrus_a1534_setup.h $patch_dir/patch_cirrus_a1534_pcm.h $hda_dir/
     cp $patch_dir/$makefile_name $hda_dir/Makefile
-fi
 
-# if kernel version is 6.17 and beyond, replace the .free callback with .remove
-if (( major_version > 6 || (major_version == 6 && minor_version >= 17) )); then
-   sed -i 's/\.free/.remove/' $hda_dir/codecs/cirrus/patch_cirrus_a1534_pcm.h
-fi
-
-# if kernel version is between 6.12 and 6.16 then change
-# snd_pci_quirk to hda_quirk
-# SND_PCI_QUIRK to HDA_CODEC_QUIRK
-# but leave alone SND_PCI_QUIRK_VENDOR
-
-if (( major_version == 6 && minor_version >= 12 && minor_version < 17 )); then
-   sed -i 's/snd_pci_quirk/hda_quirk/' $hda_dir/patch_cirrus.c
-   sed -i 's/SND_PCI_QUIRK\b/HDA_CODEC_QUIRK/' $hda_dir/patch_cirrus.c
-fi
-
-if (( major_version == 6 && minor_version <= 11 )); then
-   sed -i 's/hda_quirk/snd_pci_quirk/' $hda_dir/patch_cirrus.c
+    # Before Linux 6.13, the HDA fixup API used the PCI quirk type and
+    # tried the codec subsystem ID as a fallback.
+    if ! grep -q '^#define HDA_CODEC_QUIRK(' "$hda_dir/hda_local.h"; then
+        sed -i -e 's/\bhda_quirk\b/snd_pci_quirk/g' \
+               -e 's/\bHDA_CODEC_QUIRK\b/SND_PCI_QUIRK/g' "$hda_dir/patch_cirrus.c"
+    fi
 fi
 
 # if kernel version is < 5.6 then change

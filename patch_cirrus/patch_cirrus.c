@@ -9,6 +9,7 @@
 #include <linux/slab.h>
 #include <linux/module.h>
 #include <linux/ctype.h>
+#include <linux/dmi.h>
 #include <sound/core.h>
 #include <sound/tlv.h>
 #include <sound/hda_codec.h>
@@ -405,12 +406,12 @@ static const struct hda_quirk cs420x_fixup_tbl[] = {
 	/*SND_PCI_QUIRK(0x8086, 0x7270, "IMac 27 Inch", CS420X_IMAC27),*/
 
 	/* codec SSID */
-	SND_PCI_QUIRK(0x106b, 0x0600, "iMac 14,1", CS420X_IMAC27_122),
-	SND_PCI_QUIRK(0x106b, 0x1c00, "MacBookPro 8,1", CS420X_MBP81),
-	SND_PCI_QUIRK(0x106b, 0x2000, "iMac 12,2", CS420X_IMAC27_122),
-	SND_PCI_QUIRK(0x106b, 0x2800, "MacBookPro 10,1", CS420X_MBP101),
-	SND_PCI_QUIRK(0x106b, 0x5600, "MacBookAir 5,2", CS420X_MBP81),
-	SND_PCI_QUIRK(0x106b, 0x5b00, "MacBookAir 4,2", CS420X_MBA42),
+	HDA_CODEC_QUIRK(0x106b, 0x0600, "iMac 14,1", CS420X_IMAC27_122),
+	HDA_CODEC_QUIRK(0x106b, 0x1c00, "MacBookPro 8,1", CS420X_MBP81),
+	HDA_CODEC_QUIRK(0x106b, 0x2000, "iMac 12,2", CS420X_IMAC27_122),
+	HDA_CODEC_QUIRK(0x106b, 0x2800, "MacBookPro 10,1", CS420X_MBP101),
+	HDA_CODEC_QUIRK(0x106b, 0x5600, "MacBookAir 5,2", CS420X_MBP81),
+	HDA_CODEC_QUIRK(0x106b, 0x5b00, "MacBookAir 4,2", CS420X_MBA42),
 	SND_PCI_QUIRK_VENDOR(0x106b, "Apple", CS420X_APPLE),
 	{} /* terminator */
 };
@@ -526,6 +527,18 @@ static void cs420x_fixup_gpio_23(struct hda_codec *codec,
 }
 
 #include "patch_cirrus_a1534_setup.h"
+
+static void cs_4208_free_explicit(struct hda_codec *codec)
+{
+	kfree(codec->spec);
+}
+
+static const struct hda_codec_ops cs_4208_patch_ops_explicit = {
+	.build_controls = cs_4208_build_controls_explicit,
+	.build_pcms = cs_4208_build_pcms_explicit,
+	.init = cs_4208_init_explicit,
+	.free = cs_4208_free_explicit,
+};
 
 static const struct hda_fixup cs420x_fixups[] = {
 	[CS420X_MBP53] = {
@@ -651,11 +664,11 @@ static const struct hda_quirk cs4208_fixup_tbl[] = {
 
 /* codec SSID matching */
 static const struct hda_quirk cs4208_mac_fixup_tbl[] = {
-	SND_PCI_QUIRK(0x106b, 0x5e00, "MacBookPro 11,2", CS4208_MBP11),
-	SND_PCI_QUIRK(0x106b, 0x6c00, "MacMini 7,1", CS4208_MACMINI),
-	SND_PCI_QUIRK(0x106b, 0x7100, "MacBookAir 6,1", CS4208_MBA6),
-	SND_PCI_QUIRK(0x106b, 0x7200, "MacBookAir 6,2", CS4208_MBA6),
-	SND_PCI_QUIRK(0x106b, 0x7b00, "MacBookPro 12,1", CS4208_MBP11),
+	HDA_CODEC_QUIRK(0x106b, 0x5e00, "MacBookPro 11,2", CS4208_MBP11),
+	HDA_CODEC_QUIRK(0x106b, 0x6c00, "MacMini 7,1", CS4208_MACMINI),
+	HDA_CODEC_QUIRK(0x106b, 0x7100, "MacBookAir 6,1", CS4208_MBA6),
+	HDA_CODEC_QUIRK(0x106b, 0x7200, "MacBookAir 6,2", CS4208_MBA6),
+	HDA_CODEC_QUIRK(0x106b, 0x7b00, "MacBookPro 12,1", CS4208_MBP11),
 	{} /* terminator */
 };
 
